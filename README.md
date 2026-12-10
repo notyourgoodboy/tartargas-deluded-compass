@@ -1,2 +1,1 @@
-# tartargas-deluded-compass
-tartargas deluded compass
+area word picker for .hack//fragment.
