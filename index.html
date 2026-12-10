@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tartarga's Deluded Compass: Generate an Area</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['JetBrains Mono', 'Courier New', 'monospace'],
+            mono: ['JetBrains Mono', 'Courier New', 'monospace'],
+          },
+          colors: {
+            terminal: {
+              bg: '#060911',
+              panel: '#0c1322',
+              card: '#111b30',
+              border: '#25385c',
+              accent: '#22d3ee',
+              amber: '#f59e0b',
+              emerald: '#10b981',
+              violet: '#818cf8',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #060911;
+      background-image:
+        linear-gradient(rgba(34, 211, 238, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(34, 211, 238, 0.035) 1px, transparent 1px);
+      background-size: 20px 20px;
+      color: #dbeafe;
+      font-family: 'JetBrains Mono', 'Courier New', monospace;
+    }
+
+    /* Subtle 2002 CRT scanlines */
+    .crt-scanlines::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0) 0px,
+        rgba(0, 0, 0, 0) 2px,
+        rgba(0, 0, 0, 0.18) 3px,
+        rgba(0, 0, 0, 0.18) 4px
+      );
+      z-index: 40;
+    }
+
+    /* Crisp 2002 beveled window frame */
+    .ps2-bevel {
+      box-shadow:
+        inset 1px 1px 0px rgba(125, 211, 252, 0.22),
+        inset -1px -1px 0px rgba(2, 6, 23, 0.9),
+        0 6px 18px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Data-bug glitch title effect */
+    .bug-glitch {
+      position: relative;
+      display: inline-block;
+      animation: bugPulse 4.5s infinite;
+    }
+    .bug-glitch::before,
+    .bug-glitch::after {
+      content: attr(data-bug);
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .bug-glitch::before {
+      left: 2px;
+      text-shadow: -1px 0 #f59e0b;
+      color: #67e8f9;
+      clip-path: inset(0 0 65% 0);
+      animation: bugShiftTop 3.2s infinite linear alternate-reverse;
+    }
+    .bug-glitch::after {
+      left: -2px;
+      text-shadow: 1px 0 #f43f5e;
+      color: #a5b4fc;
+      clip-path: inset(60% 0 0 0);
+      animation: bugShiftBottom 2.7s infinite linear alternate-reverse;
+    }
+    .bug-static .bug-glitch::before,
+    .bug-static .bug-glitch::after {
+      animation: none;
+      opacity: 0.35;
+    }
+    .bug-static .bug-glitch {
+      animation: none;
+    }
+
+    @keyframes bugPulse {
+      0%, 92%, 100% { transform: translate(0, 0); }
+      93% { transform: translate(-1px, 0); }
+      95% { transform: translate(1px, -1px); }
+      97% { transform: translate(0, 1px); }
+    }
+    @keyframes bugShiftTop {
+      0%, 85%, 100% { clip-path: inset(0 0 70% 0); transform: translate(0, 0); }
+      87% { clip-path: inset(12% 0 55% 0); transform: translate(-2px, 0); }
+      90% { clip-path: inset(4% 0 68% 0); transform: translate(2px, 0); }
+    }
+    @keyframes bugShiftBottom {
+      0%, 86%, 100% { clip-path: inset(68% 0 0 0); transform: translate(0, 0); }
+      88% { clip-path: inset(52% 0 18% 0); transform: translate(2px, 0); }
+      91% { clip-path: inset(74% 0 5% 0); transform: translate(-2px, 0); }
+    }
+
+    /* Custom scrollbar for searchable dropdowns and tables */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #060911;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #25385c;
+      border-radius: 2px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #38bdf8;
+    }
+  </style>
+</head>
+<body id="appRoot" class="min-h-screen antialiased crt-scanlines selection:bg-cyan-500/30 selection:text-cyan-100">
+  <!-- Main Application Shell -->
+  <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
+    <!-- Header Banner -->
+    <header class="bg-terminal-panel border border-terminal-border ps2-bevel rounded-md p-4 sm:p-6 mb-6">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2 mb-2">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/40 tracking-wider">
+              [DATA_BUG // 2002-REV.09]
+            </span>
+            <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">
+              GATE_WORDS: A&gt;B&gt;C&gt;D&gt;E&gt;F&gt;G&gt;H&gt;I&gt;J&gt;K&gt;L&gt;M&gt;N&gt;O&gt;P&gt;Q&gt;R
+            </span>
+          </div>
+          <h1 class="text-xl sm:text-3xl font-bold tracking-tight text-white">
+            <span class="bug-glitch text-cyan-300" data-bug="Tartarga's Deluded Compass">Tartarga's Deluded Compass</span>
+            <span class="block sm:inline text-base sm:text-xl font-semibold text-slate-200 mt-1 sm:mt-0 sm:ml-2">
+              : Generate an Area
+            </span>
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-400 mt-2 leading-relaxed">
+            Tartarga's Deluded Compass: Generate an Area
+          </p>
+        </div>
+
+        <!-- Quick Actions & Controls -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            id="btnSampleExample"
+            type="button"
+            class="px-3 py-2 rounded-sm text-xs font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-400/40 transition cursor-pointer"
+          >
+            Load Sample
+          </button>
+          <button
+            id="btnRandomCombo"
+            type="button"
+            class="px-3 py-2 rounded-sm text-xs font-semibold bg-terminal-card hover:bg-slate-800 text-slate-200 border border-terminal-border transition cursor-pointer"
+          >
+            Random Gate
+          </button>
+          <button
+            id="btnClearAll"
+            type="button"
+            class="px-3 py-2 rounded-sm text-xs font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-200 border border-rose-500/35 transition cursor-pointer"
+          >
+            Clear Gate
+          </button>
+          <button
+            id="btnToggleGlitch"
+            type="button"
+            class="px-3 py-2 rounded-sm text-xs font-semibold bg-amber-500/10 hover:bg-amber-500/20 text-amber-200 border border-amber-500/35 transition cursor-pointer"
+          >
+            Glitch: ON
+          </button>
+        </div>
+      </div>
+
+      <!-- Status / Toast Message Banner (replaces alert/confirm) -->
+      <div id="statusBanner" class="hidden mt-4 px-3.5 py-2 rounded-sm text-xs border flex items-center justify-between gap-3">
+        <span id="statusBannerText"></span>
+        <button id="btnCloseBanner" type="button" class="text-xs opacity-75 hover:opacity-100 cursor-pointer">[X]</button>
+      </div>
+    </header>
+
+    <!-- 3-Column Keyword Selector (Parameter values hidden in list) -->
+    <section aria-label="3-Column Area Keyword Selector" class="bg-terminal-panel border border-terminal-border ps2-bevel rounded-md p-4 sm:p-5 mb-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 mb-4 border-b border-terminal-border/80">
+        <div class="text-xs font-bold uppercase tracking-wider text-cyan-300">
+          :: 3-COLUMN KEYWORD GATE MATRIX (TRAITS CONCEALED UNTIL COMPUTATION)
+        </div>
+        <div class="text-[11px] text-slate-400">
+          304 normalized entries (100 A / 102 B / 102 C)
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- Column 1: Part A -->
+        <div class="bg-terminal-bg border border-terminal-border rounded-sm p-3.5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2 pb-1.5 border-b border-terminal-border/60">
+              <label for="searchPartA" class="text-xs font-bold text-cyan-300 uppercase tracking-wider">
+                [COL 01] PART A
+              </label>
+              <span id="countPartA" class="text-[11px] text-slate-400">0/100</span>
+            </div>
+
+            <div class="relative mb-2">
+              <input
+                id="searchPartA"
+                type="text"
+                placeholder="Filter Part A word..."
+                autocomplete="off"
+                class="w-full px-2.5 py-1.5 rounded-sm bg-terminal-card border border-terminal-border text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
+              />
+              <button
+                id="clearSearchA"
+                type="button"
+                title="Clear filter"
+                class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 hover:text-white cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <select
+              id="selectPartA"
+              size="9"
+              aria-label="Part A Keyword Column"
+              class="w-full rounded-sm bg-terminal-card border border-terminal-border text-xs text-slate-100 focus:outline-none focus:border-cyan-400 p-1"
+            ></select>
+          </div>
+
+          <div id="selectedPreviewA" class="mt-3 pt-2.5 border-t border-terminal-border/70 text-[11px] text-slate-300"></div>
+        </div>
+
+        <!-- Column 2: Part B -->
+        <div class="bg-terminal-bg border border-terminal-border rounded-sm p-3.5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2 pb-1.5 border-b border-terminal-border/60">
+              <label for="searchPartB" class="text-xs font-bold text-emerald-300 uppercase tracking-wider">
+                [COL 02] PART B
+              </label>
+              <span id="countPartB" class="text-[11px] text-slate-400">0/102</span>
+            </div>
+
+            <div class="relative mb-2">
+              <input
+                id="searchPartB"
+                type="text"
+                placeholder="Filter Part B word..."
+                autocomplete="off"
+                class="w-full px-2.5 py-1.5 rounded-sm bg-terminal-card border border-terminal-border text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400"
+              />
+              <button
+                id="clearSearchB"
+                type="button"
+                title="Clear filter"
+                class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 hover:text-white cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <select
+              id="selectPartB"
+              size="9"
+              aria-label="Part B Keyword Column"
+              class="w-full rounded-sm bg-terminal-card border border-terminal-border text-xs text-slate-100 focus:outline-none focus:border-emerald-400 p-1"
+            ></select>
+          </div>
+
+          <div id="selectedPreviewB" class="mt-3 pt-2.5 border-t border-terminal-border/70 text-[11px] text-slate-300"></div>
+        </div>
+
+        <!-- Column 3: Part C -->
+        <div class="bg-terminal-bg border border-terminal-border rounded-sm p-3.5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2 pb-1.5 border-b border-terminal-border/60">
+              <label for="searchPartC" class="text-xs font-bold text-indigo-300 uppercase tracking-wider">
+                [COL 03] PART C
+              </label>
+              <span id="countPartC" class="text-[11px] text-slate-400">0/102</span>
+            </div>
+
+            <div class="relative mb-2">
+              <input
+                id="searchPartC"
+                type="text"
+                placeholder="Filter Part C word..."
+                autocomplete="off"
+                class="w-full px-2.5 py-1.5 rounded-sm bg-terminal-card border border-terminal-border text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400"
+              />
+              <button
+                id="clearSearchC"
+                type="button"
+                title="Clear filter"
+                class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 hover:text-white cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <select
+              id="selectPartC"
+              size="9"
+              aria-label="Part C Keyword Column"
+              class="w-full rounded-sm bg-terminal-card border border-terminal-border text-xs text-slate-100 focus:outline-none focus:border-indigo-400 p-1"
+            ></select>
+          </div>
+
+          <div id="selectedPreviewC" class="mt-3 pt-2.5 border-t border-terminal-border/70 text-[11px] text-slate-300"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Computed Area Parameters Output Below -->
+    <section aria-label="Computed Area Parameters" class="bg-terminal-panel border border-terminal-border ps2-bevel rounded-md p-4 sm:p-6 mb-6">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-4 border-b border-terminal-border/80">
+        <div>
+          <div class="text-[11px] uppercase tracking-wider text-amber-300 mb-1">:: COMPUTED AREA PARAMETERS</div>
+          <h2 id="areaTitle" class="text-lg sm:text-2xl font-bold text-white">
+            [___] [___] [___]
+          </h2>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            id="btnToggleMatrix"
+            type="button"
+            class="px-3 py-2 rounded-sm text-xs font-semibold bg-terminal-card hover:bg-slate-800 text-cyan-200 border border-terminal-border transition cursor-pointer"
+          >
+            Toggle Priority Audit
+          </button>
+          <button
+            id="btnCopySummary"
+            type="button"
+            class="px-3 py-2 rounded-sm text-xs font-semibold bg-terminal-card hover:bg-slate-800 text-slate-200 border border-terminal-border transition cursor-pointer"
+          >
+            Copy Output
+          </button>
+          <button
+            id="btnExportCsv"
+            type="button"
+            class="px-3 py-2 rounded-sm text-xs font-semibold bg-terminal-card hover:bg-slate-800 text-slate-200 border border-terminal-border transition cursor-pointer"
+          >
+            Export CSV (304)
+          </button>
+        </div>
+      </div>
+
+      <!-- 9 Parameter Cards Grid -->
+      <div id="parametersGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 mt-5"></div>
+    </section>
+
+    <!-- Toggleable Priority Breakdown / Audit Table -->
+    <section id="auditSection" aria-label="Priority Breakdown Audit" class="bg-terminal-panel border border-terminal-border ps2-bevel rounded-md p-4 sm:p-6 mb-6">
+      <div class="mb-3">
+        <h3 class="text-sm sm:text-base font-bold text-cyan-300 uppercase tracking-wider">
+          :: PRIORITY RESOLUTION &amp; CONFLICT AUDIT
+        </h3>
+        <p class="text-xs text-slate-400 mt-1">
+          Compares candidate traits from Parts A, B, and C using alphabetical priority (<span class="text-amber-300">A</span> highest through <span class="text-amber-300">R</span> lowest). Uncovered parameters report <span class="text-slate-300">—</span> (null/empty).
+        </p>
+      </div>
+
+      <div class="overflow-x-auto rounded-sm border border-terminal-border">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-terminal-card text-cyan-200 border-b border-terminal-border">
+              <th class="py-2.5 px-3.5">Parameter</th>
+              <th class="py-2.5 px-3.5">Part A</th>
+              <th class="py-2.5 px-3.5">Part B</th>
+              <th class="py-2.5 px-3.5">Part C</th>
+              <th class="py-2.5 px-3.5">Resolved Value</th>
+              <th class="py-2.5 px-3.5">Rule / Source</th>
+            </tr>
+          </thead>
+          <tbody id="resolutionMatrixBody" class="divide-y divide-terminal-border/70 bg-terminal-bg/70"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Fan Project Disclaimer Footer -->
+    <footer class="bg-terminal-panel/80 border border-terminal-border/80 rounded-sm px-4 py-3 text-[11px] text-slate-400 leading-relaxed">
+      <strong class="text-amber-300">UNOFFICIAL FAN PROJECT DISCLAIMER:</strong> This standalone local tool is an independent fan-made reference utility inspired by early-2000s RPG interfaces and community keyword notes for <span class="text-slate-300">.hack//epitaph</span>. It is not affiliated with, endorsed by, or associated with Bandai Namco, CyberConnect2, or any official trademark holders. All trademarks and copyrights belong to their respective owners.
+    </footer>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. PRIORITY HIERARCHY & PARAMETER DEFINITIONS
+    // =========================================================================
+    const PRIORITY_ORDER = [
+      'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I',
+      'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R'
+    ];
+
+    // Map priority letter to numeric rank (0 = highest priority 'A', 17 = 'R')
+    const PRIORITY_RANK = Object.fromEntries(
+      PRIORITY_ORDER.map((letter, idx) => [letter, idx])
+    );
+
+    // Ordered list of output parameters
+    const PARAMETERS = [
+      { key: 'fieldType', label: 'Field Type', unit: '', hint: 'Normalized field/area biome' },
+      { key: 'weather', label: 'Weather', unit: '', hint: 'Combined weather/time or standalone token' },
+      { key: 'levels', label: 'Levels', unit: 'Lv', hint: 'Signed area level modifier' },
+      { key: 'size', label: 'Size', unit: 'Sz', hint: 'Signed dungeon size modifier' },
+      { key: 'item', label: 'Item', unit: 'Items', hint: 'Signed item/treasure modifier' },
+      { key: 'monsters', label: 'Monsters', unit: 'Mon', hint: 'Signed monster modifier' },
+      { key: 'hills', label: 'Hills', unit: '', hint: 'Terrain: Flat, Hills, or Steep Hills' },
+      { key: 'buildings', label: 'Buildings', unit: '', hint: 'Structure density: Few, Average, Many' },
+      { key: 'portal', label: 'Portal', unit: '', hint: 'Portal density: Few, Average, Many' }
+    ];
+
+    // =========================================================================
+    // 2. NORMALIZED 304-RECORD DATASET (Parts A, B, C)
+    // =========================================================================
+    // Schema per record:
+    // { keyword, part: 'A'|'B'|'C', priority, fieldType, weather, levels, size, item, monsters, hills, buildings, portal, notes }
+    const RAW_KEYWORD_DATA = [
+      // ---------------- PART A (100 records) ----------------
+      { keyword: 'Bursting', part: 'A', priority: 'D', fieldType: null, weather: null, levels: '+1', size: null, item: null, monsters: null, hills: null, buildings: 'Average', portal: null, notes: null },
+      { keyword: 'Hidden', part: 'A', priority: 'D', fieldType: null, weather: null, levels: '+1', size: null, item: null, monsters: null, hills: null, buildings: 'Few', portal: null, notes: null },
+      { keyword: 'Expansive', part: 'A', priority: 'D', fieldType: null, weather: null, levels: '+2', size: null, item: null, monsters: null, hills: null, buildings: 'Average', portal: null, notes: null },
+      { keyword: 'Boundless', part: 'A', priority: 'D', fieldType: null, weather: null, levels: '+2', size: null, item: null, monsters: null, hills: null, buildings: 'Many', portal: null, notes: null },
+      { keyword: 'Closed', part: 'A', priority: 'D', fieldType: null, weather: null, levels: '+3', size: null, item: null, monsters: null, hills: null, buildings: 'Average', portal: null, notes: null },
+      { keyword: 'Quiet', part: 'A', priority: 'D', fieldType: null, weather: null, levels: '+3', size: null, item: null, monsters: null, hills: null, buildings: 'Few', portal: null, notes: null },
+      { keyword: 'Plenteous', part: 'A', priority: 'D', fieldType: null, weather: null, levels: '+3', size: null, item: null, monsters: null, hills: null, buildings: 'Many', portal: null, notes: null },
+      { keyword: 'Collapsed', part: 'A', priority: 'D', fieldType: null, weather: null, levels: '+4', size: null, item: null, monsters: null, hills: null, buildings: 'Average', portal: null, notes: null },
+      { keyword: 'Cursed', part: 'A', priority: 'D', fieldType: null, weather: null, levels: '+4', size: null, item: null, monsters: null, hills: null, buildings: 'Few', portal: null, notes: null },
+      { keyword: 'Buried', part: 'A', priority: 'D', fieldType: null, weather: null, levels: '+4', size: null, item: null, monsters: null, hills: null, buildings: 'Few', portal: null, notes: null },
+      { keyword: 'Lonely', part: 'A', priority: 'D', fieldType: null, weather: null, levels: '+5', size: null, item: null, monsters: null, hills: null, buildings: 'Few', portal: null, notes: null },
+      { keyword: 'Great', part: 'A', priority: 'D', fieldType: null, weather: null, levels: '+5', size: null, item: null, monsters: null, hills: null, buildings: 'Average', portal: null, notes: null },
+      { keyword: 'Chosen', part: 'A', priority: 'D', fieldType: null, weather: null, levels: '+5', size: null, item: null, monsters: null, hills: null, buildings: 'Many', portal: null, notes: null },
+      { keyword: 'Discovered', part: 'A', priority: 'P', fieldType: null, weather: 'Afternoon', levels: null, size: null, item: null, monsters: null, hills: 'Steep Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Indiscreet', part: 'A', priority: 'P', fieldType: null, weather: 'Evening', levels: null, size: null, item: null, monsters: null, hills: 'Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Putrid', part: 'A', priority: 'P', fieldType: null, weather: 'Night', levels: null, size: null, item: null, monsters: null, hills: 'Flat', buildings: null, portal: null, notes: null },
+      { keyword: 'Hideous', part: 'A', priority: 'P', fieldType: null, weather: 'Cloudy', levels: null, size: null, item: null, monsters: null, hills: 'Steep Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Soft', part: 'A', priority: 'P', fieldType: null, weather: 'Rainy Afternoon', levels: null, size: null, item: null, monsters: null, hills: 'Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Beautiful', part: 'A', priority: 'P', fieldType: null, weather: 'Rainy Night', levels: null, size: null, item: null, monsters: null, hills: 'Flat', buildings: null, portal: null, notes: null },
+      { keyword: 'Raging', part: 'A', priority: 'P', fieldType: null, weather: 'Stormy Afternoon', levels: null, size: null, item: null, monsters: null, hills: 'Steep Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Noisy', part: 'A', priority: 'P', fieldType: null, weather: 'Stormy Night', levels: null, size: null, item: null, monsters: null, hills: 'Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Dog Dancing', part: 'A', priority: 'P', fieldType: null, weather: 'Blizzard Afternoon', levels: null, size: null, item: null, monsters: null, hills: 'Flat', buildings: null, portal: null, notes: null },
+      { keyword: 'Rejecting', part: 'A', priority: 'P', fieldType: null, weather: 'Blizzard Night', levels: null, size: null, item: null, monsters: null, hills: 'Steep Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Sleepy', part: 'A', priority: 'P', fieldType: null, weather: 'Afternoon', levels: null, size: null, item: null, monsters: null, hills: 'Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Sinking', part: 'A', priority: 'P', fieldType: null, weather: 'Evening', levels: null, size: null, item: null, monsters: null, hills: 'Flat', buildings: null, portal: null, notes: null },
+      { keyword: 'Greedy', part: 'A', priority: 'P', fieldType: null, weather: 'Night', levels: null, size: null, item: null, monsters: null, hills: 'Steep Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Voluptuous', part: 'A', priority: 'P', fieldType: null, weather: 'Cloudy', levels: null, size: null, item: null, monsters: null, hills: 'Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Detestable', part: 'A', priority: 'P', fieldType: null, weather: 'Rainy Afternoon', levels: null, size: null, item: null, monsters: null, hills: 'Flat', buildings: null, portal: null, notes: null },
+      { keyword: 'Chronicling', part: 'A', priority: 'Zeit Statue Challenge', fieldType: null, weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: 'Priority listed as Zeit Statue Challenge; no modifiers in source' },
+      { keyword: 'Soaring Sky', part: 'A', priority: 'G', fieldType: null, weather: null, levels: null, size: '+1', item: '-10', monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Dolorous', part: 'A', priority: 'G', fieldType: null, weather: null, levels: null, size: '+3', item: '-4', monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Nameless', part: 'A', priority: 'G', fieldType: null, weather: null, levels: null, size: '+4', item: '-3', monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Resurrecting', part: 'A', priority: 'G', fieldType: null, weather: null, levels: null, size: '+4', item: '-2', monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Merciless', part: 'A', priority: 'G', fieldType: null, weather: null, levels: null, size: '+5', item: '-1', monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Dying', part: 'A', priority: 'G', fieldType: null, weather: null, levels: null, size: '+5', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Dazzling', part: 'A', priority: 'G', fieldType: null, weather: null, levels: null, size: '+6', item: '+2', monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Blooming', part: 'A', priority: 'G', fieldType: null, weather: null, levels: null, size: '+7', item: '+4', monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Scattering', part: 'A', priority: 'G', fieldType: null, weather: null, levels: null, size: '+8', item: '+6', monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Pulsating', part: 'A', priority: 'G', fieldType: null, weather: null, levels: null, size: '+9', item: '+8', monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Stalking', part: 'A', priority: 'P', fieldType: null, weather: null, levels: null, size: '+6', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Bitter', part: 'A', priority: 'P', fieldType: null, weather: null, levels: null, size: '+7', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Barking', part: 'A', priority: 'P', fieldType: null, weather: null, levels: null, size: '+8', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Reckless', part: 'A', priority: 'P', fieldType: null, weather: null, levels: null, size: '+9', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Perceived', part: 'A', priority: 'P', fieldType: null, weather: null, levels: null, size: '+10', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Generous', part: 'A', priority: 'P', fieldType: null, weather: null, levels: null, size: '+1', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Obedient', part: 'A', priority: 'P', fieldType: null, weather: null, levels: null, size: '+2', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Outpouring', part: 'A', priority: 'P', fieldType: null, weather: null, levels: null, size: '+3', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Capricous', part: 'A', priority: 'P', fieldType: null, weather: null, levels: null, size: '+4', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: 'Spelling in source: Capricous' },
+      { keyword: 'Predatory', part: 'A', priority: 'P', fieldType: null, weather: null, levels: null, size: '+5', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Entwined', part: 'A', priority: 'P', fieldType: null, weather: null, levels: null, size: '+6', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Abrasive', part: 'A', priority: 'P', fieldType: null, weather: null, levels: null, size: '+7', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Lightless', part: 'A', priority: 'P', fieldType: null, weather: null, levels: null, size: '+8', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Shapeless', part: 'A', priority: 'P', fieldType: null, weather: null, levels: null, size: '+9', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Bottomless', part: 'A', priority: 'P', fieldType: null, weather: null, levels: null, size: '+10', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Chatting', part: 'A', priority: 'J', fieldType: null, weather: 'Cloudy', levels: '+1', size: null, item: '+6', monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Tested', part: 'A', priority: 'J', fieldType: null, weather: 'Afternoon', levels: '+2', size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Turbulent', part: 'A', priority: 'J', fieldType: null, weather: 'Blizzard Afternoon', levels: '+2', size: null, item: '+6', monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Rising', part: 'A', priority: 'J', fieldType: null, weather: 'Evening', levels: '+3', size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Sorrowful', part: 'A', priority: 'J', fieldType: null, weather: 'Afternoon', levels: '+3', size: null, item: '+6', monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Fleeting', part: 'A', priority: 'J', fieldType: null, weather: 'Blizzard Night', levels: '+4', size: null, item: '+2', monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Resonating', part: 'A', priority: 'J', fieldType: null, weather: 'Evening', levels: '+5', size: null, item: '+4', monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Attracting', part: 'A', priority: 'P', fieldType: 'Scorching 1', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Average', notes: null },
+      { keyword: 'Spun', part: 'A', priority: 'P', fieldType: 'Scorching 2', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Many', notes: null },
+      { keyword: 'Lost', part: 'A', priority: 'P', fieldType: 'Desert 1', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Few', notes: null },
+      { keyword: 'Incessant', part: 'A', priority: 'P', fieldType: 'Desert 2', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Average', notes: null },
+      { keyword: 'Seeding', part: 'A', priority: 'P', fieldType: 'Forest', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Many', notes: null },
+      { keyword: 'Clean', part: 'A', priority: 'P', fieldType: 'Snowfield 1', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Few', notes: null },
+      { keyword: 'Solemn', part: 'A', priority: 'P', fieldType: 'Snowfield 2', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Average', notes: null },
+      { keyword: 'Unusual', part: 'A', priority: 'P', fieldType: 'Wasteland', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Many', notes: 'Normalized from Wasteland 1 to Wasteland' },
+      { keyword: 'Dripping', part: 'A', priority: 'P', fieldType: 'Earth', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Few', notes: 'Normalized from Earth 1 to Earth' },
+      { keyword: 'Ancient', part: 'A', priority: 'P', fieldType: 'Leaf Mold', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Average', notes: 'Normalized from Leaf Mold 1 to Leaf Mold' },
+      { keyword: 'Billowing', part: 'A', priority: 'P', fieldType: 'Grassland', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Many', notes: null },
+      { keyword: 'Jealous', part: 'A', priority: 'P', fieldType: 'Scorching 1', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Few', notes: null },
+      { keyword: 'Mimic', part: 'A', priority: 'P', fieldType: 'Scorching 2', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Average', notes: null },
+      { keyword: 'Corroded', part: 'A', priority: 'P', fieldType: 'Desert 1', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Many', notes: null },
+      { keyword: 'Cracked', part: 'A', priority: 'P', fieldType: 'Desert 2', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Few', notes: null },
+      { keyword: 'Bigoted', part: 'A', priority: 'M', fieldType: null, weather: null, levels: '+1', size: '+5', item: null, monsters: null, hills: 'Steep Hills', buildings: null, portal: 'Average', notes: null },
+      { keyword: 'Screaming', part: 'A', priority: 'M', fieldType: null, weather: null, levels: '+2', size: '+5', item: null, monsters: null, hills: 'Hills', buildings: null, portal: 'Few', notes: null },
+      { keyword: 'Cruel', part: 'A', priority: 'M', fieldType: null, weather: null, levels: '+2', size: '+5', item: null, monsters: null, hills: 'Flat', buildings: null, portal: 'Average', notes: null },
+      { keyword: 'Splendid', part: 'A', priority: 'M', fieldType: null, weather: null, levels: '+3', size: '+7', item: null, monsters: null, hills: 'Flat', buildings: null, portal: 'Many', notes: null },
+      { keyword: 'Dreaming', part: 'A', priority: 'M', fieldType: null, weather: null, levels: '+3', size: '+7', item: null, monsters: null, hills: 'Hills', buildings: null, portal: 'Average', notes: null },
+      { keyword: 'Muted', part: 'A', priority: 'M', fieldType: null, weather: null, levels: '+3', size: '+7', item: null, monsters: null, hills: 'Steep Hills', buildings: null, portal: 'Few', notes: null },
+      { keyword: 'Rotting', part: 'A', priority: 'M', fieldType: null, weather: null, levels: '+3', size: '+7', item: null, monsters: null, hills: 'Flat', buildings: null, portal: null, notes: null },
+      { keyword: 'Graceful', part: 'A', priority: 'M', fieldType: null, weather: null, levels: '+4', size: '+8', item: null, monsters: null, hills: 'Steep Hills', buildings: null, portal: 'Average', notes: null },
+      { keyword: 'Reincarnated', part: 'A', priority: 'M', fieldType: null, weather: null, levels: '+5', size: '+10', item: null, monsters: null, hills: 'Hills', buildings: null, portal: 'Many', notes: null },
+      { keyword: 'Intimidating', part: 'A', priority: 'P', fieldType: null, weather: 'Afternoon', levels: null, size: '+6', item: null, monsters: null, hills: 'Steep Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Sickened', part: 'A', priority: 'P', fieldType: null, weather: 'Evening', levels: null, size: '+7', item: null, monsters: null, hills: 'Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Plundered', part: 'A', priority: 'P', fieldType: null, weather: 'Night', levels: null, size: '+8', item: null, monsters: null, hills: 'Flat', buildings: null, portal: null, notes: null },
+      { keyword: 'Excessive', part: 'A', priority: 'P', fieldType: null, weather: 'Cloudy', levels: null, size: '+9', item: null, monsters: null, hills: 'Steep Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Strayed', part: 'A', priority: 'P', fieldType: null, weather: 'Rainy Afternoon', levels: null, size: '+10', item: null, monsters: null, hills: 'Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Vaguely', part: 'A', priority: 'P', fieldType: null, weather: 'Rainy Night', levels: null, size: '+1', item: null, monsters: null, hills: 'Flat', buildings: null, portal: null, notes: null },
+      { keyword: 'Secretive', part: 'A', priority: 'P', fieldType: null, weather: 'Stormy Afternoon', levels: null, size: '+2', item: null, monsters: null, hills: 'Steep Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Sleepless', part: 'A', priority: 'P', fieldType: null, weather: 'Stormy Night', levels: null, size: '+3', item: null, monsters: null, hills: 'Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Mysterious', part: 'A', priority: 'P', fieldType: null, weather: 'Blizzard Afternoon', levels: null, size: '+4', item: null, monsters: null, hills: 'Flat', buildings: null, portal: null, notes: null },
+      { keyword: 'Writhing', part: 'A', priority: 'P', fieldType: null, weather: 'Blizzard Night', levels: null, size: '+5', item: null, monsters: null, hills: 'Steep Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Unspeakable', part: 'A', priority: 'P', fieldType: null, weather: 'Afternoon', levels: null, size: '+6', item: null, monsters: null, hills: 'Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Strange', part: 'A', priority: 'P', fieldType: null, weather: 'Evening', levels: null, size: '+7', item: null, monsters: null, hills: 'Flat', buildings: null, portal: null, notes: null },
+      { keyword: 'Unenduring', part: 'A', priority: 'P', fieldType: null, weather: 'Night', levels: null, size: '+8', item: null, monsters: null, hills: 'Steep Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Breezing', part: 'A', priority: 'P', fieldType: null, weather: 'Cloudy', levels: null, size: '+9', item: null, monsters: null, hills: 'Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Unmatched', part: 'A', priority: 'P', fieldType: null, weather: 'Rainy Afternoon', levels: null, size: '+10', item: null, monsters: null, hills: 'Flat', buildings: null, portal: null, notes: null },
+
+      // ---------------- PART B (102 records) ----------------
+      { keyword: 'Passed Over', part: 'B', priority: 'E', fieldType: null, weather: null, levels: null, size: null, item: '-10', monsters: '-10', hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Forbidden', part: 'B', priority: 'E', fieldType: null, weather: null, levels: null, size: null, item: '-8', monsters: '-8', hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Haunted', part: 'B', priority: 'E', fieldType: null, weather: null, levels: null, size: null, item: '-6', monsters: '-6', hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Corrupted', part: 'B', priority: 'E', fieldType: null, weather: null, levels: null, size: null, item: '-4', monsters: '-4', hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Oblivious', part: 'B', priority: 'E', fieldType: null, weather: null, levels: null, size: null, item: '-2', monsters: '-2', hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Eternal', part: 'B', priority: 'E', fieldType: null, weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: 'Retained with empty modifiers' },
+      { keyword: 'Smiling', part: 'B', priority: 'E', fieldType: null, weather: null, levels: null, size: null, item: '+2', monsters: '+2', hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Momentary', part: 'B', priority: 'E', fieldType: null, weather: null, levels: null, size: null, item: '+2', monsters: '+4', hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Despaired', part: 'B', priority: 'E', fieldType: null, weather: null, levels: null, size: null, item: '+6', monsters: '+6', hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Pagan', part: 'B', priority: 'E', fieldType: null, weather: null, levels: null, size: null, item: '+7', monsters: '+7', hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Silent', part: 'B', priority: 'E', fieldType: null, weather: null, levels: null, size: null, item: '+8', monsters: '+8', hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Distant', part: 'B', priority: 'E', fieldType: null, weather: null, levels: null, size: null, item: '+9', monsters: '+9', hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Hopeless', part: 'B', priority: 'E', fieldType: null, weather: null, levels: null, size: null, item: '+10', monsters: '+10', hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Primitive', part: 'B', priority: 'Q', fieldType: 'Scorching 1', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Average', notes: null },
+      { keyword: 'Gluttonous', part: 'B', priority: 'Q', fieldType: 'Scorching 2', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Many', notes: null },
+      { keyword: 'Hot-blooded', part: 'B', priority: 'Q', fieldType: 'Desert 1', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Few', notes: null },
+      { keyword: "Destroyer's", part: 'B', priority: 'Q', fieldType: 'Desert 2', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Average', notes: null },
+      { keyword: 'Solitary', part: 'B', priority: 'Q', fieldType: 'Forest', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Many', notes: 'Normalized from Jungle to Forest' },
+      { keyword: "Someone's", part: 'B', priority: 'Q', fieldType: 'Snowfield 1', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Few', notes: null },
+      { keyword: 'Her', part: 'B', priority: 'Q', fieldType: 'Snowfield 2', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Average', notes: null },
+      { keyword: "Law's", part: 'B', priority: 'Q', fieldType: 'Wasteland', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Many', notes: null },
+      { keyword: 'Talisman', part: 'B', priority: 'Q', fieldType: 'Earth', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Few', notes: null },
+      { keyword: 'Orange', part: 'B', priority: 'Q', fieldType: 'Leaf Mold', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Average', notes: null },
+      { keyword: 'Organ Market', part: 'B', priority: 'Q', fieldType: 'Grassland', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Many', notes: null },
+      { keyword: 'Agonizing', part: 'B', priority: 'Q', fieldType: 'Scorching 1', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Few', notes: null },
+      { keyword: 'Geothermal', part: 'B', priority: 'Q', fieldType: 'Scorching 2', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Average', notes: null },
+      { keyword: 'Golden', part: 'B', priority: 'Q', fieldType: 'Desert 1', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Many', notes: null },
+      { keyword: 'Passionate', part: 'B', priority: 'Q', fieldType: 'Desert 2', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Few', notes: null },
+      { keyword: 'Bounded', part: 'B', priority: 'H', fieldType: null, weather: 'Cloudy', levels: null, size: null, item: null, monsters: '-10', hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Evil-eyed', part: 'B', priority: 'H', fieldType: null, weather: 'Night', levels: null, size: null, item: null, monsters: '-8', hills: null, buildings: null, portal: null, notes: null },
+      { keyword: "Seeker's", part: 'B', priority: 'H', fieldType: null, weather: 'Evening', levels: null, size: null, item: null, monsters: '-6', hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Confused', part: 'B', priority: 'H', fieldType: null, weather: 'Cloudy', levels: null, size: null, item: null, monsters: '-4', hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Grieving', part: 'B', priority: 'H', fieldType: null, weather: 'Afternoon', levels: null, size: null, item: null, monsters: '-2', hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Madness', part: 'B', priority: 'H', fieldType: null, weather: 'Rainy Afternoon', levels: null, size: null, item: null, monsters: '+2', hills: null, buildings: null, portal: null, notes: null },
+      { keyword: "Sage's", part: 'B', priority: 'H', fieldType: null, weather: 'Blizzard Afternoon', levels: null, size: null, item: null, monsters: '+4', hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Promised', part: 'B', priority: 'H', fieldType: null, weather: 'Stormy Night', levels: null, size: null, item: null, monsters: '+6', hills: null, buildings: null, portal: null, notes: null },
+      { keyword: "Fossil's", part: 'B', priority: 'H', fieldType: null, weather: 'Night', levels: null, size: null, item: null, monsters: '+8', hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Worst', part: 'B', priority: 'H', fieldType: null, weather: 'Cloudy', levels: null, size: null, item: null, monsters: '+10', hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Guffawing', part: 'B', priority: 'Q', fieldType: null, weather: 'Afternoon', levels: null, size: null, item: null, monsters: null, hills: 'Steep Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Light Trap', part: 'B', priority: 'Q', fieldType: null, weather: 'Evening', levels: null, size: null, item: null, monsters: null, hills: 'Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Soul', part: 'B', priority: 'Q', fieldType: null, weather: 'Night', levels: null, size: null, item: null, monsters: null, hills: 'Flat', buildings: null, portal: null, notes: null },
+      { keyword: 'Dusk', part: 'B', priority: 'Q', fieldType: null, weather: 'Cloudy', levels: null, size: null, item: null, monsters: null, hills: 'Steep Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Bemused', part: 'B', priority: 'Q', fieldType: null, weather: 'Rainy Afternoon', levels: null, size: null, item: null, monsters: null, hills: 'Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Astigmatic', part: 'B', priority: 'Q', fieldType: null, weather: 'Rainy Night', levels: null, size: null, item: null, monsters: null, hills: 'Flat', buildings: null, portal: null, notes: null },
+      { keyword: 'Fatal', part: 'B', priority: 'Q', fieldType: null, weather: 'Stormy Afternoon', levels: null, size: null, item: null, monsters: null, hills: 'Steep Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Unending', part: 'B', priority: 'Q', fieldType: null, weather: 'Stormy Night', levels: null, size: null, item: null, monsters: null, hills: 'Hills', buildings: null, portal: null, notes: null },
+      { keyword: "Survivor's", part: 'B', priority: 'Q', fieldType: null, weather: 'Blizzard Afternoon', levels: null, size: null, item: null, monsters: null, hills: 'Flat', buildings: null, portal: null, notes: null },
+      { keyword: 'Sacred', part: 'B', priority: 'Q', fieldType: null, weather: 'Blizzard Night', levels: null, size: null, item: null, monsters: null, hills: 'Steep Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Miracle', part: 'B', priority: 'Q', fieldType: null, weather: 'Afternoon', levels: null, size: null, item: null, monsters: null, hills: 'Hills', buildings: null, portal: null, notes: 'Normalized from HIlls to Hills' },
+      { keyword: 'His', part: 'B', priority: 'Q', fieldType: null, weather: 'Evening', levels: null, size: null, item: null, monsters: null, hills: 'Flat', buildings: null, portal: null, notes: null },
+      { keyword: 'Ghostly', part: 'B', priority: 'Q', fieldType: null, weather: 'Night', levels: null, size: null, item: null, monsters: null, hills: 'Steep Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Vengeful', part: 'B', priority: 'Q', fieldType: null, weather: 'Cloudy', levels: null, size: null, item: null, monsters: null, hills: 'Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Fantasy', part: 'B', priority: 'Q', fieldType: null, weather: 'Rainy Afternoon', levels: null, size: null, item: null, monsters: null, hills: 'Flat', buildings: null, portal: null, notes: null },
+      { keyword: 'Snaring', part: 'B', priority: 'K', fieldType: null, weather: null, levels: '+5', size: null, item: null, monsters: '+1', hills: null, buildings: null, portal: 'Average', notes: null },
+      { keyword: 'Quicksilver', part: 'B', priority: 'K', fieldType: null, weather: null, levels: '+5', size: null, item: null, monsters: '+2', hills: null, buildings: null, portal: 'Few', notes: null },
+      { keyword: 'Distrusting', part: 'B', priority: 'K', fieldType: null, weather: null, levels: '+5', size: null, item: null, monsters: '+3', hills: null, buildings: null, portal: 'Average', notes: null },
+      { keyword: 'Implacable', part: 'B', priority: 'K', fieldType: null, weather: null, levels: '+5', size: null, item: null, monsters: '+4', hills: null, buildings: null, portal: 'Many', notes: null },
+      { keyword: 'Sweltering', part: 'B', priority: 'K', fieldType: null, weather: null, levels: '+5', size: null, item: null, monsters: '+5', hills: null, buildings: null, portal: 'Average', notes: null },
+      { keyword: 'Fallow', part: 'B', priority: 'K', fieldType: null, weather: null, levels: '+5', size: null, item: null, monsters: '+6', hills: null, buildings: null, portal: 'Few', notes: null },
+      { keyword: 'False', part: 'B', priority: 'K', fieldType: null, weather: null, levels: '+5', size: null, item: null, monsters: '+7', hills: null, buildings: null, portal: 'Many', notes: null },
+      { keyword: 'Fated', part: 'B', priority: 'Q', fieldType: null, weather: null, levels: null, size: '+6', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Sea of Cloud', part: 'B', priority: 'Q', fieldType: null, weather: null, levels: null, size: '+7', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Morphean', part: 'B', priority: 'Q', fieldType: null, weather: null, levels: null, size: '+8', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Hard Roe', part: 'B', priority: 'Q', fieldType: null, weather: null, levels: null, size: '+9', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Prejudiced', part: 'B', priority: 'Q', fieldType: null, weather: null, levels: null, size: '+10', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Loose', part: 'B', priority: 'Q', fieldType: null, weather: null, levels: null, size: '+1', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Lifeless', part: 'B', priority: 'Q', fieldType: null, weather: null, levels: null, size: '+2', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Sun Colored', part: 'B', priority: 'Q', fieldType: null, weather: null, levels: null, size: '+3', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Your', part: 'B', priority: 'Q', fieldType: null, weather: null, levels: null, size: '+4', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Relativistic', part: 'B', priority: 'Q', fieldType: null, weather: null, levels: null, size: '+5', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Half-boiled', part: 'B', priority: 'Q', fieldType: null, weather: null, levels: null, size: '+6', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Festive', part: 'B', priority: 'Q', fieldType: null, weather: null, levels: null, size: '+7', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: "Gambler's", part: 'B', priority: 'Q', fieldType: null, weather: null, levels: null, size: '+8', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Bloody', part: 'B', priority: 'Q', fieldType: null, weather: null, levels: null, size: '+9', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: "Windmill's", part: 'B', priority: 'Q', fieldType: null, weather: null, levels: null, size: '+10', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: "Truth's", part: 'B', priority: 'K', fieldType: null, weather: null, levels: '+5', size: null, item: null, monsters: '+8', hills: null, buildings: null, portal: 'Average', notes: null },
+      { keyword: 'Betrayed', part: 'B', priority: 'B', fieldType: 'Snowfield 1', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: "Snowflake's", part: 'B', priority: 'N', fieldType: 'Snowfield 2', weather: 'Blizzard Afternoon', levels: null, size: null, item: null, monsters: '+5', hills: null, buildings: 'Average', portal: null, notes: null },
+      { keyword: "Wind Sand's", part: 'B', priority: 'N', fieldType: 'Desert 1', weather: 'Cloudy', levels: null, size: null, item: null, monsters: '+6', hills: null, buildings: 'Many', portal: null, notes: null },
+      { keyword: 'Vindictive', part: 'B', priority: 'N', fieldType: 'Scorching 1', weather: 'Afternoon', levels: null, size: null, item: null, monsters: '+7', hills: null, buildings: 'Average', portal: null, notes: null },
+      { keyword: 'Emerald', part: 'B', priority: 'N', fieldType: 'Forest', weather: 'Night', levels: null, size: null, item: null, monsters: '+8', hills: null, buildings: 'Many', portal: null, notes: 'Normalized from Forest to Forest' },
+      { keyword: 'Moonlit', part: 'B', priority: 'N', fieldType: 'Wasteland', weather: 'Night', levels: null, size: null, item: null, monsters: '+8', hills: null, buildings: 'Few', portal: null, notes: null },
+      { keyword: 'Starving', part: 'B', priority: 'N', fieldType: 'Desert 2', weather: 'Afternoon', levels: null, size: null, item: null, monsters: '+8', hills: null, buildings: 'Many', portal: null, notes: null },
+      { keyword: 'Countless', part: 'B', priority: 'N', fieldType: 'Earth', weather: 'Cloudy', levels: null, size: null, item: null, monsters: '+8', hills: null, buildings: null, portal: 'Many', notes: null },
+      { keyword: 'Tempting', part: 'B', priority: 'N', fieldType: 'Leaf Mold', weather: 'Night', levels: null, size: null, item: null, monsters: '+9', hills: null, buildings: null, portal: 'Many', notes: null },
+      { keyword: 'Purgatorial', part: 'B', priority: 'N', fieldType: 'Scorching 2', weather: 'Afternoon', levels: null, size: null, item: null, monsters: '+10', hills: null, buildings: null, portal: 'Average', notes: null },
+      { keyword: 'Imprisoned', part: 'B', priority: 'Q', fieldType: null, weather: 'Afternoon', levels: null, size: '+6', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Disgraced', part: 'B', priority: 'Q', fieldType: null, weather: 'Evening', levels: null, size: '+7', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Forest Green', part: 'B', priority: 'Q', fieldType: null, weather: 'Night', levels: null, size: '+8', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: "Abyss'", part: 'B', priority: 'Q', fieldType: null, weather: 'Cloudy', levels: null, size: '+9', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Desperate', part: 'B', priority: 'Q', fieldType: null, weather: 'Rainy Afternoon', levels: null, size: '+10', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Farewell', part: 'B', priority: 'Q', fieldType: null, weather: 'Rainy Night', levels: null, size: '+1', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Mythical', part: 'B', priority: 'Q', fieldType: null, weather: 'Stormy Afternoon', levels: null, size: '+2', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Satisfying', part: 'B', priority: 'Q', fieldType: null, weather: 'Stormy Night', levels: null, size: '+3', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'My', part: 'B', priority: 'Q', fieldType: null, weather: 'Blizzard Afternoon', levels: null, size: '+4', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Illusionary', part: 'B', priority: 'Q', fieldType: null, weather: 'Blizzard Night', levels: null, size: '+5', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Bird Grammar', part: 'B', priority: 'Q', fieldType: null, weather: 'Afternoon', levels: null, size: '+6', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Reborn', part: 'B', priority: 'Q', fieldType: null, weather: 'Evening', levels: null, size: '+7', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Elusive', part: 'B', priority: 'Q', fieldType: null, weather: 'Night', levels: null, size: '+8', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: "Traveler's", part: 'B', priority: 'Q', fieldType: null, weather: 'Cloudy', levels: null, size: '+9', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Pseudo', part: 'B', priority: 'Q', fieldType: null, weather: 'Rainy Afternoon', levels: null, size: '+10', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Facing Mirrors', part: 'B', priority: 'Q', fieldType: null, weather: 'Stormy Afternoon', levels: null, size: '+10', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Darkside', part: 'B', priority: 'Q', fieldType: null, weather: 'Blizzard Afternoon', levels: null, size: '+10', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: 'Normalized from 10 size to +10' },
+
+      // ---------------- PART C (102 records) ----------------
+      { keyword: 'Aqua Field', part: 'C', priority: 'F', fieldType: 'Grassland', weather: 'Afternoon', levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Holy Ground', part: 'C', priority: 'F', fieldType: 'Snowfield 1', weather: 'Cloudy', levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Sea of Sand', part: 'C', priority: 'F', fieldType: 'Desert 2', weather: 'Afternoon', levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Fort Walls', part: 'C', priority: 'F', fieldType: 'Wasteland', weather: 'Cloudy', levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Twin Hills', part: 'C', priority: 'F', fieldType: 'Grassland', weather: 'Stormy Afternoon', levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'White Devil', part: 'C', priority: 'F', fieldType: 'Snowfield 2', weather: 'Night', levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Hypha', part: 'C', priority: 'F', fieldType: 'Leaf Mold', weather: 'Afternoon', levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Spiral', part: 'C', priority: 'F', fieldType: 'Wasteland', weather: 'Rainy Afternoon', levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Paradise', part: 'C', priority: 'F', fieldType: 'Earth', weather: 'Cloudy', levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Fiery Sands', part: 'C', priority: 'F', fieldType: 'Desert 1', weather: 'Evening', levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Great Seal', part: 'C', priority: 'F', fieldType: 'Scorching 1', weather: 'Night', levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Fertile Land', part: 'C', priority: 'F', fieldType: 'Earth', weather: 'Rainy Afternoon', levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Nothingness', part: 'C', priority: 'F', fieldType: 'Wasteland', weather: 'Cloudy', levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Melody', part: 'C', priority: 'R', fieldType: null, weather: null, levels: null, size: '+6', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Remnant', part: 'C', priority: 'R', fieldType: null, weather: null, levels: null, size: '+7', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'March', part: 'C', priority: 'R', fieldType: null, weather: null, levels: null, size: '+8', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Giant', part: 'C', priority: 'R', fieldType: null, weather: null, levels: null, size: '+9', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Touchstone', part: 'C', priority: 'R', fieldType: null, weather: null, levels: null, size: '+10', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Sunny Demon', part: 'C', priority: 'R', fieldType: null, weather: null, levels: null, size: '+1', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Messenger', part: 'C', priority: 'R', fieldType: null, weather: null, levels: null, size: '+2', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Scent', part: 'C', priority: 'R', fieldType: null, weather: null, levels: null, size: '+3', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'New Truth', part: 'C', priority: 'R', fieldType: null, weather: null, levels: null, size: '+4', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Gate', part: 'C', priority: 'R', fieldType: null, weather: null, levels: null, size: '+5', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Pilgrimage', part: 'C', priority: 'R', fieldType: null, weather: null, levels: null, size: '+6', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Scaffold', part: 'C', priority: 'R', fieldType: null, weather: null, levels: null, size: '+7', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Far Thunder', part: 'C', priority: 'R', fieldType: null, weather: null, levels: null, size: '+8', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Tri Pansy', part: 'C', priority: 'R', fieldType: null, weather: null, levels: null, size: '+9', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Treasure Gem', part: 'C', priority: 'R', fieldType: null, weather: null, levels: null, size: '+10', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Abyss', part: 'C', priority: 'I', fieldType: null, weather: null, levels: '+1', size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Widow', part: 'C', priority: 'I', fieldType: 'Snowfield 1', weather: null, levels: '+1', size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Prairie', part: 'C', priority: 'I', fieldType: 'Grassland', weather: null, levels: '+2', size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Judgment', part: 'C', priority: 'I', fieldType: 'Desert 1', weather: null, levels: '+2', size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Furnace', part: 'C', priority: 'I', fieldType: 'Scorching 1', weather: null, levels: '+2', size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Haunted Land', part: 'C', priority: 'I', fieldType: 'Forest', weather: null, levels: '+3', size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: 'Normalized from Jungle to Forest' },
+      { keyword: 'Arctic', part: 'C', priority: 'I', fieldType: 'Snowfield 1', weather: null, levels: '+3', size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Walkway', part: 'C', priority: 'I', fieldType: 'Grassland', weather: null, levels: '+4', size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Milestone', part: 'C', priority: 'I', fieldType: 'Desert 2', weather: null, levels: '+4', size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Core', part: 'C', priority: 'I', fieldType: 'Scorching 2', weather: null, levels: '+5', size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Dead Lands', part: 'C', priority: 'R', fieldType: 'Scorching 1', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Average', notes: 'Normalized from Averge Portals to Average' },
+      { keyword: 'Limit', part: 'C', priority: 'R', fieldType: 'Scorching 2', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Many', notes: null },
+      { keyword: 'Kaleidoscope', part: 'C', priority: 'R', fieldType: 'Desert 1', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Few', notes: null },
+      { keyword: 'Impulse', part: 'C', priority: 'R', fieldType: 'Desert 2', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Average', notes: null },
+      { keyword: 'Feeling', part: 'C', priority: 'R', fieldType: 'Forest', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Many', notes: 'Normalized from Jungle to Forest' },
+      { keyword: 'Corridor', part: 'C', priority: 'R', fieldType: 'Snowfield 1', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Few', notes: null },
+      { keyword: 'Drift', part: 'C', priority: 'R', fieldType: 'Snowfield 2', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Average', notes: null },
+      { keyword: 'Cat Market', part: 'C', priority: 'R', fieldType: 'Wasteland', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Many', notes: null },
+      { keyword: 'Sanctum', part: 'C', priority: 'R', fieldType: 'Earth', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Few', notes: null },
+      { keyword: 'Footstep', part: 'C', priority: 'R', fieldType: 'Leaf Mold', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Average', notes: null },
+      { keyword: 'Remains', part: 'C', priority: 'R', fieldType: 'Forest', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Many', notes: 'Normalized from Jungle to Forest' },
+      { keyword: 'Cabbage', part: 'C', priority: 'R', fieldType: 'Scorching 1', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Few', notes: null },
+      { keyword: 'Sand Trap', part: 'C', priority: 'R', fieldType: 'Scorching 2', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Average', notes: null },
+      { keyword: 'Raw Ore', part: 'C', priority: 'R', fieldType: 'Desert 1', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Many', notes: null },
+      { keyword: 'Mirror World', part: 'C', priority: 'R', fieldType: 'Desert 2', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: 'Few', notes: null },
+      { keyword: 'Wavemaster', part: 'C', priority: 'C', fieldType: 'Desert 1', weather: null, levels: '+5', size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Twins', part: 'C', priority: 'L', fieldType: 'Wasteland', weather: null, levels: null, size: '+8', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Valkyrie', part: 'C', priority: 'L', fieldType: 'Forest', weather: null, levels: null, size: '+5', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: 'Normalized from Jungle to Forest' },
+      { keyword: 'Ice Wall', part: 'C', priority: 'L', fieldType: 'Snowfield 2', weather: null, levels: null, size: '+8', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Sipping Bug', part: 'C', priority: 'L', fieldType: 'Earth', weather: null, levels: null, size: '+5', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Arena', part: 'C', priority: 'L', fieldType: 'Scorching 1', weather: null, levels: null, size: '+8', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Chaos', part: 'C', priority: 'L', fieldType: 'Leaf Mold', weather: null, levels: null, size: '+6', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Grasslands', part: 'C', priority: 'L', fieldType: 'Grassland', weather: null, levels: null, size: '+7', item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Neigh', part: 'C', priority: 'R', fieldType: null, weather: 'Afternoon', levels: null, size: null, item: null, monsters: null, hills: 'Steep Hills', buildings: null, portal: null, notes: null },
+      { keyword: '500 Lohan', part: 'C', priority: 'R', fieldType: null, weather: 'Evening', levels: null, size: null, item: null, monsters: null, hills: 'Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Trajectory', part: 'C', priority: 'R', fieldType: null, weather: 'Night', levels: null, size: null, item: null, monsters: null, hills: 'Flat', buildings: null, portal: null, notes: null },
+      { keyword: 'Projection', part: 'C', priority: 'R', fieldType: null, weather: 'Cloudy', levels: null, size: null, item: null, monsters: null, hills: 'Steep Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Alchemy', part: 'C', priority: 'R', fieldType: null, weather: 'Rainy Afternoon', levels: null, size: null, item: null, monsters: null, hills: 'Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Crossroads', part: 'C', priority: 'R', fieldType: null, weather: 'Rainy Night', levels: null, size: null, item: null, monsters: null, hills: 'Flat', buildings: null, portal: null, notes: null },
+      { keyword: 'Ringing Ears', part: 'C', priority: 'R', fieldType: null, weather: 'Stormy Afternoon', levels: null, size: null, item: null, monsters: null, hills: 'Steep Hills', buildings: null, portal: null, notes: null },
+      { keyword: "Hog's Run", part: 'C', priority: 'R', fieldType: null, weather: 'Stormy Night', levels: null, size: null, item: null, monsters: null, hills: 'Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Ebb and Flow', part: 'C', priority: 'R', fieldType: null, weather: 'Blizzard Afternoon', levels: null, size: null, item: null, monsters: null, hills: 'Flat', buildings: null, portal: null, notes: null },
+      { keyword: 'Tragedy', part: 'C', priority: 'R', fieldType: null, weather: 'Blizzard Night', levels: null, size: null, item: null, monsters: null, hills: 'Steep Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Ridgeline', part: 'C', priority: 'R', fieldType: null, weather: 'Afternoon', levels: null, size: null, item: null, monsters: null, hills: 'Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Clavicle', part: 'C', priority: 'R', fieldType: null, weather: 'Evening', levels: null, size: null, item: null, monsters: null, hills: 'Flat', buildings: null, portal: null, notes: null },
+      { keyword: 'Compass', part: 'C', priority: 'R', fieldType: null, weather: 'Night', levels: null, size: null, item: null, monsters: null, hills: 'Steep Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Battlefield', part: 'C', priority: 'R', fieldType: null, weather: 'Cloudy', levels: null, size: null, item: null, monsters: null, hills: 'Hills', buildings: null, portal: null, notes: null },
+      { keyword: 'Whale', part: 'C', priority: 'R', fieldType: null, weather: 'Rainy Afternoon', levels: null, size: null, item: null, monsters: null, hills: 'Flat', buildings: null, portal: null, notes: null },
+      { keyword: 'Virgin', part: 'C', priority: 'L', fieldType: 'Grassland', weather: 'Stormy Afternoon', levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Capsule', part: 'C', priority: 'O', fieldType: null, weather: 'Stormy Night', levels: '+1', size: '+9', item: '+5', monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Fate Castle', part: 'C', priority: 'O', fieldType: null, weather: 'Stormy Night', levels: '+1', size: '+8', item: '+6', monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Scars', part: 'C', priority: 'O', fieldType: null, weather: 'Stormy Night', levels: '+1', size: '+7', item: '+7', monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Nobleman', part: 'C', priority: 'O', fieldType: null, weather: 'Stormy Night', levels: '+1', size: '+6', item: '+8', monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Grave Stone', part: 'C', priority: 'O', fieldType: null, weather: 'Stormy Night', levels: '+1', size: '+5', item: '+8', monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Dry Sea', part: 'C', priority: 'O', fieldType: null, weather: 'Stormy Night', levels: '+1', size: '+4', item: '+8', monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Sacrifice', part: 'C', priority: 'O', fieldType: null, weather: 'Stormy Night', levels: '+1', size: '+3', item: '+8', monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Fallen Angel', part: 'C', priority: 'O', fieldType: null, weather: 'Stormy Night', levels: '+1', size: '+2', item: '+9', monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Altar', part: 'C', priority: 'O', fieldType: null, weather: 'Stormy Night', levels: '+1', size: '+1', item: '+10', monsters: null, hills: null, buildings: null, portal: null, notes: null },
+      { keyword: 'Fort', part: 'C', priority: 'Q', fieldType: null, weather: null, levels: null, size: null, item: null, monsters: null, hills: 'Steep Hills', buildings: null, portal: 'Average', notes: null },
+      { keyword: 'Stray Bull', part: 'C', priority: 'Q', fieldType: null, weather: null, levels: null, size: null, item: null, monsters: null, hills: 'Hills', buildings: null, portal: 'Many', notes: null },
+      { keyword: 'Excavation', part: 'C', priority: 'Q', fieldType: null, weather: null, levels: null, size: null, item: null, monsters: null, hills: 'Flat', buildings: null, portal: 'Few', notes: null },
+      { keyword: 'Duel', part: 'C', priority: 'Q', fieldType: null, weather: null, levels: null, size: null, item: null, monsters: null, hills: 'Steep Hills', buildings: null, portal: null, notes: 'Incomplete Average in source preserved in notes' },
+      { keyword: 'Secret Tower', part: 'C', priority: 'Q', fieldType: null, weather: null, levels: null, size: null, item: null, monsters: null, hills: 'Hills', buildings: null, portal: 'Many', notes: null },
+      { keyword: 'Pure Defense', part: 'C', priority: 'Q', fieldType: null, weather: null, levels: null, size: null, item: null, monsters: null, hills: 'Flat', buildings: null, portal: 'Few', notes: null },
+      { keyword: 'Downy Growth', part: 'C', priority: 'Q', fieldType: null, weather: null, levels: null, size: null, item: null, monsters: null, hills: 'Steep Hills', buildings: null, portal: 'Average', notes: null },
+      { keyword: 'Safe Haven', part: 'C', priority: 'Q', fieldType: null, weather: null, levels: null, size: null, item: null, monsters: null, hills: 'Hills', buildings: null, portal: 'Many', notes: null },
+      { keyword: 'Lyric Poet', part: 'C', priority: 'Q', fieldType: null, weather: null, levels: null, size: null, item: null, monsters: null, hills: 'Flat', buildings: null, portal: 'Few', notes: null },
+      { keyword: 'Code', part: 'C', priority: 'Q', fieldType: null, weather: null, levels: null, size: null, item: null, monsters: null, hills: 'Steep Hills', buildings: null, portal: 'Average', notes: null },
+      { keyword: 'Treasury', part: 'C', priority: 'Q', fieldType: null, weather: null, levels: null, size: null, item: null, monsters: null, hills: 'Hills', buildings: null, portal: 'Many', notes: null },
+      { keyword: 'Night Grass', part: 'C', priority: 'Q', fieldType: null, weather: null, levels: null, size: null, item: null, monsters: null, hills: 'Flat', buildings: null, portal: 'Few', notes: null },
+      { keyword: 'Crack', part: 'C', priority: 'Q', fieldType: null, weather: null, levels: null, size: null, item: null, monsters: null, hills: 'Steep Hills', buildings: null, portal: 'Average', notes: null },
+      { keyword: 'Frontline', part: 'C', priority: 'Q', fieldType: null, weather: null, levels: null, size: null, item: null, monsters: null, hills: 'Hills', buildings: null, portal: 'Many', notes: null },
+      { keyword: 'Den', part: 'C', priority: 'Q', fieldType: null, weather: null, levels: null, size: null, item: null, monsters: null, hills: 'Flat', buildings: null, portal: 'Few', notes: null },
+      { keyword: 'Knights', part: 'C', priority: 'A', fieldType: 'Scorching 2', weather: null, levels: null, size: null, item: null, monsters: null, hills: null, buildings: null, portal: null, notes: null }
+    ];
+
+    // =========================================================================
+    // 3. APPLICATION STATE & PRIORITY RESOLUTION ENGINE
+    // =========================================================================
+    const state = {
+      selected: {
+        A: null,
+        B: null,
+        C: null
+      },
+      search: {
+        A: '',
+        B: '',
+        C: ''
+      }
+    };
+
+    const recordsByPart = {
+      A: RAW_KEYWORD_DATA.filter((r) => r.part === 'A'),
+      B: RAW_KEYWORD_DATA.filter((r) => r.part === 'B'),
+      C: RAW_KEYWORD_DATA.filter((r) => r.part === 'C')
+    };
+
+    /**
+     * Converts a priority string into a sortable rank.
+     * Standard A-R letters map to 0..17 (A is highest).
+     * Non-standard priorities (like "Zeit Statue Challenge") receive a fallback rank.
+     */
+    function getPriorityRank(priority) {
+      if (priority && Object.prototype.hasOwnProperty.call(PRIORITY_RANK, priority)) {
+        return PRIORITY_RANK[priority];
+      }
+      return 999;
+    }
+
+    /**
+     * Formats non-null traits of a single keyword record into a readable summary string.
+     */
+    function formatKeywordTraits(record) {
+      if (!record) return 'None selected';
+      const parts = [];
+      for (const param of PARAMETERS) {
+        const val = record[param.key];
+        if (val !== null && val !== undefined && val !== '') {
+          parts.push(`${param.label}: ${val}`);
+        }
+      }
+      if (parts.length === 0) {
+        return 'No traits (all empty/null)';
+      }
+      return parts.join(' • ');
+    }
+
+    /**
+     * Resolves a single parameter across the selected Part A, Part B, and Part C records.
+     * Returns:
+     *  - value: winning trait value or null
+     *  - winner: { part, keyword, priority } or null
+     *  - contenders: array of { part, keyword, priority, value, rank }
+     *  - status: 'No Trait' | 'Uncontested' | 'Priority Winner' | 'Non-Standard Priority'
+     */
+    function resolveParameter(paramKey, selectedRecords) {
+      const contenders = [];
+
+      for (const part of ['A', 'B', 'C']) {
+        const rec = selectedRecords[part];
+        if (!rec) continue;
+        const val = rec[paramKey];
+        if (val !== null && val !== undefined && val !== '') {
+          contenders.push({
+            part,
+            keyword: rec.keyword,
+            priority: rec.priority,
+            value: val,
+            rank: getPriorityRank(rec.priority)
+          });
+        }
+      }
+
+      if (contenders.length === 0) {
+        return {
+          value: null,
+          winner: null,
+          contenders: [],
+          status: 'Empty / Null'
+        };
+      }
+
+      // Sort contenders by priority rank ascending (0 = 'A' wins first)
+      contenders.sort((a, b) => a.rank - b.rank);
+      const winner = contenders[0];
+
+      let status = 'Uncontested';
+      if (winner.rank === 999) {
+        status = `Non-Standard Priority (${winner.priority})`;
+      } else if (contenders.length > 1) {
+        const second = contenders[1];
+        if (second.rank === winner.rank) {
+          status = `Tied Priority ${winner.priority} (Part ${winner.part} first)`;
+        } else {
+          status = `Won by Priority ${winner.priority} over ${second.priority}`;
+        }
+      } else {
+        status = `Only contributor (Priority ${winner.priority})`;
+      }
+
+      return {
+        value: winner.value,
+        winner,
+        contenders,
+        status
+      };
+    }
+
+    /**
+     * Computes all 9 parameters for the currently selected A, B, C keywords.
+     */
+    function computeAreaResolution() {
+      const resolved = {};
+      for (const param of PARAMETERS) {
+        resolved[param.key] = resolveParameter(param.key, state.selected);
+      }
+      return resolved;
+    }
+
+    // =========================================================================
+    // 4. UI RENDERING FUNCTIONS
+    // =========================================================================
+    function showBanner(message, tone = 'info') {
+      const banner = document.getElementById('statusBanner');
+      const textEl = document.getElementById('statusBannerText');
+      banner.classList.remove('hidden', 'bg-sky-500/10', 'border-sky-500/30', 'text-sky-200', 'bg-emerald-500/10', 'border-emerald-500/30', 'text-emerald-200', 'bg-amber-500/10', 'border-amber-500/30', 'text-amber-200');
+
+      if (tone === 'success') {
+        banner.classList.add('bg-emerald-500/10', 'border-emerald-500/30', 'text-emerald-200');
+      } else if (tone === 'warn') {
+        banner.classList.add('bg-amber-500/10', 'border-amber-500/30', 'text-amber-200');
+      } else {
+        banner.classList.add('bg-sky-500/10', 'border-sky-500/30', 'text-sky-200');
+      }
+
+      textEl.textContent = message;
+    }
+
+    function hideBanner() {
+      document.getElementById('statusBanner').classList.add('hidden');
+    }
+
+    function renderPicker(part) {
+      const selectEl = document.getElementById(`selectPart${part}`);
+      const searchEl = document.getElementById(`searchPart${part}`);
+      const clearBtn = document.getElementById(`clearSearch${part}`);
+      const countEl = document.getElementById(`countPart${part}`);
+      const previewEl = document.getElementById(`selectedPreview${part}`);
+
+      const query = state.search[part].trim().toLowerCase();
+      clearBtn.classList.toggle('hidden', query.length === 0);
+
+      // Filter strictly by keyword name or priority tag so trait values remain concealed in the picker
+      const filtered = recordsByPart[part].filter((rec) => {
+        if (!query) return true;
+        return (
+          rec.keyword.toLowerCase().includes(query) ||
+          rec.priority.toLowerCase().includes(query)
+        );
+      });
+
+      countEl.textContent = `${filtered.length}/${recordsByPart[part].length}`;
+
+      // Rebuild <option> list without exposing parameter values/modifiers
+      selectEl.innerHTML = '';
+
+      const noneOpt = document.createElement('option');
+      noneOpt.value = '';
+      noneOpt.textContent = `[NONE] -- Empty Part ${part} --`;
+      noneOpt.className = 'py-1 px-2 text-slate-500 italic';
+      if (!state.selected[part]) {
+        noneOpt.selected = true;
+      }
+      selectEl.appendChild(noneOpt);
+
+      for (const rec of filtered) {
+        const opt = document.createElement('option');
+        opt.value = rec.keyword;
+        opt.textContent = `${rec.keyword}  <${rec.priority}>`;
+        opt.className = 'py-1 px-2 hover:bg-cyan-500/20';
+        if (state.selected[part] && state.selected[part].keyword === rec.keyword) {
+          opt.selected = true;
+        }
+        selectEl.appendChild(opt);
+      }
+
+      // Update selected keyword card footer without spoiling parameter values
+      const selectedRec = state.selected[part];
+      if (!selectedRec) {
+        previewEl.innerHTML = `<span class="text-slate-500 italic">No Part ${part} word selected.</span>`;
+      } else {
+        previewEl.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-white">${escapeHtml(selectedRec.keyword)}</span>
+            <span class="px-1.5 py-0.5 rounded-sm bg-terminal-card text-amber-300 border border-terminal-border">
+              PRI: ${escapeHtml(selectedRec.priority)}
+            </span>
+          </div>
+          <div class="text-slate-400 mt-1">
+            Slot ${escapeHtml(part)} locked. Compute below to inspect resolved traits.
+          </div>
+        `;
+      }
+    }
+
+    function renderResolution() {
+      const resolved = computeAreaResolution();
+
+      // Update area title header
+      const partATitle = state.selected.A ? state.selected.A.keyword : '___';
+      const partBTitle = state.selected.B ? state.selected.B.keyword : '___';
+      const partCTitle = state.selected.C ? state.selected.C.keyword : '___';
+      document.getElementById('areaTitle').textContent = `[${partATitle}] [${partBTitle}] [${partCTitle}]`;
+
+      // Render 9 parameter cards
+      const grid = document.getElementById('parametersGrid');
+      grid.innerHTML = '';
+
+      for (const param of PARAMETERS) {
+        const res = resolved[param.key];
+        const isEmpty = res.value === null;
+
+        const card = document.createElement('div');
+        card.className = isEmpty
+          ? 'bg-terminal-card/50 border border-terminal-border/70 rounded-sm p-3.5 flex flex-col justify-between'
+          : 'bg-terminal-card border border-cyan-500/40 rounded-sm p-3.5 flex flex-col justify-between';
+
+        let winnerBadge = '';
+        if (isEmpty) {
+          winnerBadge = `<span class="inline-flex items-center px-1.5 py-0.5 rounded-sm text-[10px] bg-slate-900 text-slate-400 border border-slate-700">NULL</span>`;
+        } else {
+          const w = res.winner;
+          winnerBadge = `
+            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-[10px] bg-cyan-500/15 text-cyan-200 border border-cyan-500/35">
+              <span>${escapeHtml(w.part)}:${escapeHtml(w.keyword)}</span>
+              <span class="text-amber-300 font-bold">[${escapeHtml(w.priority)}]</span>
+            </span>
+          `;
+        }
+
+        const valueDisplay = isEmpty
+          ? `<span class="text-slate-500 text-base">—</span>`
+          : `<span class="text-white text-lg font-bold">${escapeHtml(String(res.value))}</span>`;
+
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span class="text-xs font-bold uppercase tracking-wider text-cyan-200">${escapeHtml(param.label)}</span>
+              ${winnerBadge}
+            </div>
+            <div class="my-1">${valueDisplay}</div>
+          </div>
+          <div class="mt-2 pt-2 border-t border-terminal-border/60 text-[10px] text-slate-400 flex items-center justify-between gap-2">
+            <span>${escapeHtml(res.status)}</span>
+            <span class="text-slate-500 hidden sm:inline">${escapeHtml(param.hint)}</span>
+          </div>
+        `;
+        grid.appendChild(card);
+      }
+
+      // Render audit matrix table
+      const tbody = document.getElementById('resolutionMatrixBody');
+      tbody.innerHTML = '';
+
+      for (const param of PARAMETERS) {
+        const res = resolved[param.key];
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-terminal-card/50';
+
+        const cellForPart = (partLetter) => {
+          const rec = state.selected[partLetter];
+          if (!rec) return `<span class="text-slate-600">—</span>`;
+          const val = rec[param.key];
+          if (val === null || val === undefined || val === '') {
+            return `<span class="text-slate-500">—</span>`;
+          }
+          const isWinner = res.winner && res.winner.part === partLetter;
+          return `
+            <span class="${isWinner ? 'text-emerald-300 font-bold' : 'text-slate-300'}">
+              ${escapeHtml(String(val))} (${escapeHtml(rec.priority)})${isWinner ? ' *' : ''}
+            </span>
+          `;
+        };
+
+        const winnerText = res.value === null
+          ? `<span class="text-slate-500 italic">— (null)</span>`
+          : `<span class="font-bold text-white">${escapeHtml(String(res.value))}</span> <span class="text-[11px] text-slate-400">(${escapeHtml(res.winner.keyword)} [${escapeHtml(res.winner.priority)}])</span>`;
+
+        tr.innerHTML = `
+          <td class="py-2.5 px-3.5 font-semibold text-slate-200">${escapeHtml(param.label)}</td>
+          <td class="py-2.5 px-3.5">${cellForPart('A')}</td>
+          <td class="py-2.5 px-3.5">${cellForPart('B')}</td>
+          <td class="py-2.5 px-3.5">${cellForPart('C')}</td>
+          <td class="py-2.5 px-3.5">${winnerText}</td>
+          <td class="py-2.5 px-3.5 text-[11px] text-slate-400">${escapeHtml(res.status)}</td>
+        `;
+        tbody.appendChild(tr);
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // =========================================================================
+    // 5. ACTIONS: PRESETS, RANDOMIZE, RESET, COPY, CSV EXPORT
+    // =========================================================================
+    function setSelection(part, keywordName) {
+      if (!keywordName) {
+        state.selected[part] = null;
+      } else {
+        const found = recordsByPart[part].find((r) => r.keyword === keywordName) || null;
+        state.selected[part] = found;
+      }
+      renderPicker(part);
+      renderResolution();
+    }
+
+    function loadSampleExample() {
+      state.selected.A = recordsByPart.A.find((r) => r.keyword === 'Bursting') || null;
+      state.selected.B = recordsByPart.B.find((r) => r.keyword === "Wind Sand's") || null;
+      state.selected.C = recordsByPart.C.find((r) => r.keyword === 'Altar') || null;
+      renderAll();
+      showBanner('Loaded sample combination: Bursting (D) + Wind Sand\'s (N) + Altar (O).', 'info');
+    }
+
+    function randomizeSelection() {
+      const pickRandom = (arr) => arr[Math.floor(Math.random() * arr.length)];
+      state.selected.A = pickRandom(recordsByPart.A);
+      state.selected.B = pickRandom(recordsByPart.B);
+      state.selected.C = pickRandom(recordsByPart.C);
+      renderAll();
+      showBanner(
+        `Randomized area: ${state.selected.A.keyword} / ${state.selected.B.keyword} / ${state.selected.C.keyword}.`,
+        'info'
+      );
+    }
+
+    function resetSelection() {
+      state.selected = { A: null, B: null, C: null };
+      state.search = { A: '', B: '', C: '' };
+      document.getElementById('searchPartA').value = '';
+      document.getElementById('searchPartB').value = '';
+      document.getElementById('searchPartC').value = '';
+      renderAll();
+      showBanner('Cleared all keyword selections and search filters.', 'info');
+    }
+
+    function copyResultSummary() {
+      try {
+        const resolved = computeAreaResolution();
+        const a = state.selected.A ? `${state.selected.A.keyword} (${state.selected.A.priority})` : 'None';
+        const b = state.selected.B ? `${state.selected.B.keyword} (${state.selected.B.priority})` : 'None';
+        const c = state.selected.C ? `${state.selected.C.keyword} (${state.selected.C.priority})` : 'None';
+
+        const lines = [
+          `.hack//epitaph Area: ${state.selected.A ? state.selected.A.keyword : '___'} ${state.selected.B ? state.selected.B.keyword : '___'} ${state.selected.C ? state.selected.C.keyword : '___'}`,
+          `Keywords: Part A = ${a} | Part B = ${b} | Part C = ${c}`,
+          '--- Resolved Parameters ---'
+        ];
+
+        for (const param of PARAMETERS) {
+          const r = resolved[param.key];
+          if (r.value === null) {
+            lines.push(`${param.label}: null (empty)`);
+          } else {
+            lines.push(`${param.label}: ${r.value} [Winner: ${r.winner.keyword} (${r.winner.priority}) - ${r.status}]`);
+          }
+        }
+
+        const output = lines.join('\n');
+        const tempTextarea = document.createElement('textarea');
+        tempTextarea.value = output;
+        tempTextarea.setAttribute('readonly', '');
+        tempTextarea.style.position = 'absolute';
+        tempTextarea.style.left = '-9999px';
+        document.body.appendChild(tempTextarea);
+        tempTextarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(tempTextarea);
+
+        showBanner('Copied resolved area summary to clipboard.', 'success');
+      } catch (err) {
+        showBanner('Unable to copy summary in this browser context.', 'warn');
+      }
+    }
+
+    function exportNormalizedCsv() {
+      try {
+        const headers = [
+          'Keyword', 'Part', 'Priority', 'Field Type', 'Weather',
+          'Levels', 'Size', 'Item', 'Monsters', 'Hills',
+          'Buildings', 'Portal', 'Raw / Notes'
+        ];
+
+        const csvEscape = (val) => {
+          if (val === null || val === undefined) return '';
+          const s = String(val);
+          if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+            return `"${s.replace(/"/g, '""')}"`;
+          }
+          return s;
+        };
+
+        const rows = [headers.map(csvEscape).join(',')];
+        for (const rec of RAW_KEYWORD_DATA) {
+          rows.push([
+            rec.keyword,
+            rec.part,
+            rec.priority,
+            rec.fieldType,
+            rec.weather,
+            rec.levels,
+            rec.size,
+            rec.item,
+            rec.monsters,
+            rec.hills,
+            rec.buildings,
+            rec.portal,
+            rec.notes
+          ].map(csvEscape).join(','));
+        }
+
+        const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'hack_epitaph_keyword_master.csv';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+
+        showBanner('Exported normalized master dataset (304 rows) to hack_epitaph_keyword_master.csv.', 'success');
+      } catch (err) {
+        showBanner('Unable to export CSV in this browser context.', 'warn');
+      }
+    }
+
+    function renderAll() {
+      renderPicker('A');
+      renderPicker('B');
+      renderPicker('C');
+      renderResolution();
+    }
+
+    function toggleGlitchEffect() {
+      const root = document.getElementById('appRoot');
+      const btn = document.getElementById('btnToggleGlitch');
+      const isStatic = root.classList.toggle('bug-static');
+      btn.textContent = isStatic ? 'Glitch: OFF' : 'Glitch: ON';
+      showBanner(isStatic ? 'Data-bug title animation paused.' : 'Data-bug title animation active.', 'info');
+    }
+
+    function toggleAuditSection() {
+      const section = document.getElementById('auditSection');
+      const hidden = section.classList.toggle('hidden');
+      showBanner(hidden ? 'Priority audit table hidden.' : 'Priority audit table visible.', 'info');
+    }
+
+    function bindEvents() {
+      for (const part of ['A', 'B', 'C']) {
+        const searchEl = document.getElementById(`searchPart${part}`);
+        const selectEl = document.getElementById(`selectPart${part}`);
+        const clearBtn = document.getElementById(`clearSearch${part}`);
+
+        searchEl.addEventListener('input', (e) => {
+          state.search[part] = e.target.value;
+          renderPicker(part);
+        });
+
+        clearBtn.addEventListener('click', () => {
+          state.search[part] = '';
+          searchEl.value = '';
+          renderPicker(part);
+          searchEl.focus();
+        });
+
+        selectEl.addEventListener('change', (e) => {
+          setSelection(part, e.target.value);
+        });
+      }
+
+      document.getElementById('btnSampleExample').addEventListener('click', loadSampleExample);
+      document.getElementById('btnRandomCombo').addEventListener('click', randomizeSelection);
+      document.getElementById('btnClearAll').addEventListener('click', resetSelection);
+      document.getElementById('btnToggleGlitch').addEventListener('click', toggleGlitchEffect);
+      document.getElementById('btnToggleMatrix').addEventListener('click', toggleAuditSection);
+      document.getElementById('btnCopySummary').addEventListener('click', copyResultSummary);
+      document.getElementById('btnExportCsv').addEventListener('click', exportNormalizedCsv);
+      document.getElementById('btnCloseBanner').addEventListener('click', hideBanner);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      bindEvents();
+      // Start with the sample combination loaded so users immediately see live conflict resolution
+      state.selected.A = recordsByPart.A.find((r) => r.keyword === 'Bursting') || null;
+      state.selected.B = recordsByPart.B.find((r) => r.keyword === "Wind Sand's") || null;
+      state.selected.C = recordsByPart.C.find((r) => r.keyword === 'Altar') || null;
+      renderAll();
+    });
+  </script>
+</body>
+</html>
